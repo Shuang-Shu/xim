@@ -2,12 +2,11 @@ package engine.chunk;
 
 import engine.BaseContext;
 import engine.SimEngine;
-import engine.config.Configurable;
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
-public abstract class AbstractChunkManager<T, C> implements Configurable<BaseContext> {
+public abstract class AbstractChunkManager<T, C> {
     protected int chunkSize = 50;
     protected final List<AbstractChunkNode<T, C>> chunks = new ArrayList<>();
 
@@ -26,8 +25,11 @@ public abstract class AbstractChunkManager<T, C> implements Configurable<BaseCon
         }
     }
 
+    // 更新 addTo 方法，使用 SuppressWarnings 避免底层 raw type 警告
     @SuppressWarnings({ "rawtypes", "unchecked" })
     public SimEngine<?>.TaskHandle addTo(SimEngine<?> engine) {
+        // 这里必须强转 engine 为 raw SimEngine 才能调用 planGroup，
+        // 因为 planGroup 需要具体类型，而这里输入的是 SimEngine<?>
         return ((SimEngine) engine).planGroup(chunks);
     }
 

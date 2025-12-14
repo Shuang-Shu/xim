@@ -33,7 +33,9 @@
         },
         {
             "run": "smart_ai",
-            "after": ["crowd_A"]
+            "after": [
+                "crowd_A"
+            ]
         }
     ]
 }

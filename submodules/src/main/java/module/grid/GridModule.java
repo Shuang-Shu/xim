@@ -3,9 +3,15 @@ import engine.BaseContext;
 import engine.SimNode;
 import engine.config.Configurable;
 import engine.state.BufferedState;
-import java.util.Map;
 
-public class GridModule implements SimNode<BaseContext>, Configurable<BaseContext>, GridInterfaces.Writable {
+public class GridModule implements SimNode<BaseContext>, Configurable<BaseContext, GridModule.GridConfig>, GridInterfaces.Writable {
+    
+    // 1. 定义配置 POJO
+    public static class GridConfig {
+        public int width = 100; // 默认值
+        public int height = 100;
+    }
+
     public static class GridData {
         public final int width, height;
         public final int[][] values;
@@ -16,12 +22,17 @@ public class GridModule implements SimNode<BaseContext>, Configurable<BaseContex
     }
     private BufferedState<GridData> state;
 
+    // 2. 指定配置类
     @Override
-    public void configure(BaseContext ctx, Map<String, Object> params) {
-        int w = (int) params.getOrDefault("width", 100);
-        int h = (int) params.getOrDefault("height", 100);
-        this.state = ctx.createState(new GridData(w, h));
-        System.out.println("  [Grid] Init " + w + "x" + h);
+    public Class<GridConfig> getConfigClass() {
+        return GridConfig.class;
+    }
+
+    // 3. 接收强类型的 Config 对象
+    @Override
+    public void configure(BaseContext ctx, GridConfig config) {
+        this.state = ctx.createState(new GridData(config.width, config.height));
+        System.out.println("  [Grid] Init " + config.width + "x" + config.height);
     }
 
     // Readable
@@ -34,13 +45,11 @@ public class GridModule implements SimNode<BaseContext>, Configurable<BaseContex
         return state.get().values[x][y];
     }
 
-    // Writable: 将修改动作推迟到 Commit 阶段
+    // Writable
     @Override public void scheduleModification(int x, int y, int delta) {
         state.modify(data -> {
             if (x>=0 && x<data.width && y>=0 && y<data.height) {
                 data.values[x][y] += delta;
-                // Debug log to prove modification happened
-                // System.out.println("    [Grid-Commit] Cell["+x+","+y+"] modified by " + delta);
             }
         });
     }

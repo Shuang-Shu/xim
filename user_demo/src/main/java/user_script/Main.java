@@ -45,7 +45,7 @@ public class Main {
         System.out.println("Current dir: " + System.getProperty("user.dir"));
         // Load & Run
         ConfigLoader.loadAndRun(
-                "config/sim_config.json",
+                "/home/shuangshu/study/code/project/xim_frm_demo/x-new/user_demo/config/sim_config.json",
                 new MyContext());
     }
 }
