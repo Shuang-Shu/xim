@@ -2,15 +2,24 @@ package engine;
 
 import engine.graph.GraphNode;
 import engine.state.Committable;
+import engine.state.Transient; // Added
 import java.util.*;
+import java.util.stream.Stream;
 
 public class SimEngine<T extends BaseContext> {
     private final T context;
     private final Map<SimNode<? super T>, GraphNode<? super T>> graph = new HashMap<>();
     private final List<List<SimNode<? super T>>> executionLayers = new ArrayList<>();
 
+    private CommitPolicy commitPolicy = CommitPolicy.SERIAL;
+
     public SimEngine(T ctx) {
         this.context = ctx;
+    }
+
+    public void setCommitPolicy(CommitPolicy policy) {
+        if (policy != null)
+            this.commitPolicy = policy;
     }
 
     // --- DSL Handle ---
@@ -51,18 +60,35 @@ public class SimEngine<T extends BaseContext> {
 
     public void start(int ticks) {
         compileDAG();
-        System.out.println(">>> Engine Started. Execution Layers: " + executionLayers.size());
+        System.out.println(">>> Engine Started.");
+        System.out.println("    Layers: " + executionLayers.size());
+        System.out.println("    Policy: " + commitPolicy);
 
         graph.keySet().forEach(n -> n.onStart(context));
 
         for (int i = 0; i < ticks; i++) {
             context.setTick(i);
-            // Phase 1: Logic
+
+            // === System Phase: Reset Transients ===
+            // 在 Logic 开始前，自动调度所有瞬态组件的 reset
+            // 这会向 CommandQueue 压入 "Clear" 指令
+            for (Transient t : context.getAllTransients()) {
+                t.reset();
+            }
+
+            // === Phase 1: Logic (Read/Compute/Schedule) ===
+            // 用户逻辑产生 "Add" 指令，压入 CommandQueue (位于 Clear 之后)
             for (List<SimNode<? super T>> layer : executionLayers) {
                 layer.parallelStream().forEach(n -> n.onTick(context));
             }
-            // Phase 2: Commit
-            context.getAllStates().parallelStream().forEach(Committable::commit);
+
+            // === Phase 2: Commit (Write) ===
+            // 按顺序执行: Clear -> Add A -> Add B
+            Stream<Committable> stream = context.getAllStates().stream();
+            if (commitPolicy == CommitPolicy.PARALLEL) {
+                stream = stream.parallel();
+            }
+            stream.forEach(Committable::commit);
 
             System.out.println("Tick " + i + " done.");
         }

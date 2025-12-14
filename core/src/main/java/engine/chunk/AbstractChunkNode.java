@@ -2,7 +2,7 @@ package engine.chunk;
 
 import engine.BaseContext;
 import engine.SimNode;
-import engine.state.BufferedState;
+import engine.state.AtomicState;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -13,7 +13,8 @@ public abstract class AbstractChunkNode<T, C> implements SimNode<C> {
     }
 
     protected final int chunkId;
-    protected BufferedState<ChunkData<T>> state;
+    // 修正泛型类型
+    protected AtomicState<ChunkData<T>> state;
 
     public AbstractChunkNode(int chunkId) {
         this.chunkId = chunkId;
@@ -28,7 +29,13 @@ public abstract class AbstractChunkNode<T, C> implements SimNode<C> {
     }
 
     public void schedule(Consumer<List<T>> action) {
-        state.modify(data -> action.accept(data.items));
+        // === 修复点 ===
+        // AtomicState.update 需要 UnaryOperator (T -> T)
+        // 所以必须先执行 action (副作用)，然后返回 data
+        state.update(data -> {
+            action.accept(data.items);
+            return data;
+        });
     }
 
     public List<T> getReadOnlyItems() {
