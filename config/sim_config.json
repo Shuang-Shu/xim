@@ -1,0 +1,39 @@
+{
+    "ticks": 20,
+    "modules": [
+        {
+            "id": "main_grid",
+            "type": "Grid",
+            "params": {
+                "width": 100,
+                "height": 100
+            }
+        },
+        {
+            "id": "crowd_A",
+            "type": "Pedestrians",
+            "params": {
+                "count": 50
+            }
+        },
+        {
+            "id": "smart_ai",
+            "type": "SmartAI",
+            "params": {
+                "seed": 12345
+            }
+        }
+    ],
+    "pipeline": [
+        {
+            "run": "main_grid"
+        },
+        {
+            "run": "crowd_A"
+        },
+        {
+            "run": "smart_ai",
+            "after": ["crowd_A"]
+        }
+    ]
+}
